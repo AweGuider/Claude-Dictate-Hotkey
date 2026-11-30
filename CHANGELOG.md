@@ -18,6 +18,8 @@ illustrative mockups and charts of measured data, not screenshots.
 - The countdown bar shows again on Claude 6.28899 and later, which moved the mic beside the
   message box's text field. The countdown text now sits in the empty left part of the row under
   the box instead of over the model and Auto buttons, in a larger size that matches them.
+- When you stop or cancel dictation during a countdown, the countdown fades out right away
+  instead of lingering up to a second and then vanishing.
 
 ## 0.5.0 (2026-10-20)
 

@@ -449,13 +449,17 @@ RestartAfterCutOff() {
     ShowTip("Claude stopped dictation after 1 minute; restarted it")
 }
 
-StopMonitor() {
+; fade: let a visible countdown fade out instead of vanishing (a stop Claude or the user made).
+StopMonitor(fade := false) {
     global MonitorActive
     SetTimer(MonitorTick, 0)
     SetTimer(VoiceTick, 0)
     MonitorActive := false
     Scan.searchedAt := 0   ; Claude rebuilt the buttons; refresh the scan's references
-    HideOverlay()
+    if fade
+        FadeOverlayTo(0)
+    else
+        HideOverlay()
     ReleaseWatchComposer()
     ReleaseMonitorButton()
     if Watch.HasOwnProp("meter")
@@ -494,18 +498,18 @@ MonitorTick() {
     if Stopping
         return
     now := A_TickCount
-    if now - Watch.lastCheck >= 1000 {
+    ; While a countdown shows, notice a stop within a tick so its fade-out starts promptly.
+    if now - Watch.lastCheck >= (OverlayShown() ? 250 : 1000) {
         Watch.lastCheck := now
         button := WinExist("ahk_id " Watch.hwnd) ? MonitorButtonRect() : 0
         if !button {
-            HideOverlay()
             if Watch.seen && IsClaudeCutOff(now) {
                 RestartAfterCutOff()
                 return
             }
             ; Allow time for a start queued behind Claude's cooldown before giving up.
             if Watch.seen || now - Watch.startedAt > ClaudeCooldownMs + 3000
-                StopMonitor()
+                StopMonitor(true)
             return
         }
         Watch.button := button
