@@ -40,10 +40,16 @@ tool adds what it lacks. Unofficial; not affiliated with Anthropic.
   Peaks alone let claps/snaps count as voice (they hit 0.99 for ~100–220 ms), so `VoiceTick`
   (50 ms) needs 6 of the last 10 checks loud; speech bursts last 450 ms and more. One meter
   read costs ~0.18 ms (cross-process), ~0.4% of a core at 50 ms; don't poll faster.
-- Same accounts: Claude stops dictation exactly 60 s in ("heard no words for 1 minute", "Dictate
-  again" button), even mid-speech (anthropics/claude-code#102548). That notice was not found in
-  the UIA tree of a second Claude window, so the opt-in restart (`IsClaudeCutOff`) detects the
-  stop by timing (57–64 s after the recording was seen) plus voice in the last 5 s.
+- Claude's own stops: every dictation at 600 s ("Dictation stopped at its time limit. Your words
+  so far are in the message box.", measured 600.7 s, 2026-11-30), and on accounts without live
+  text at 60 s ("heard no words for 1 minute"), even mid-speech (anthropics/claude-code#102548).
+  The notice is in the main window's UIA tree but was not found in a second window, and the chat
+  transcript can quote it (skip anything under "Chat messages"). `ClaudeStopKind` trusts a notice
+  that wasn't showing at the start, else timing (±3–4 s of 60 s/600 s); "no words" also needs
+  voice in the last 5 s, so real silence isn't restarted. Only the 10-minute limit gets the blue
+  countdown: the 1-minute stop can't be predicted (a countdown at 50 s showed although Claude
+  didn't stop). `MaxSilenceSeconds` = 55, since Claude ends a recording after 60 s without words. Last-input time is useless for telling
+  user stops apart: mouse movement keeps it near 0.
   Without a meter, silence stop needs at least one composer change since the start.
 - Layout changes break geometry silently. Until 2026-09 the mic was in a row below the text;
   since 2.37337 at the right end of the text row; since 6.28899 (2026-11) beside it, right of

@@ -23,6 +23,8 @@ global ClaudeWindow := "ahk_exe claude.exe ahk_class Chrome_WidgetWin_1"
 global CurrentHotkey := ""
 global TimeoutSeconds := 600
 global SilenceSeconds := 30
+; Claude stops by itself after 60 s without words, so a longer silence stop would never fire.
+global MaxSilenceSeconds := 55
 ; Claude's mic peak (percent of full scale) that counts as speech; 0 = judge by the text only.
 global VoiceThreshold := 2
 ; Voice needs the level above the threshold in VoiceMinChecks of the last VoiceWindowChecks
@@ -30,9 +32,13 @@ global VoiceThreshold := 2
 global VoicePollMs := 50
 global VoiceWindowChecks := 10
 global VoiceMinChecks := 6
-; Opt-in: restart a recording that Claude cut off after 1 minute (see IsClaudeCutOff).
+; Opt-in: restart a recording that Claude stopped on its own (see ClaudeStopKind).
 global AutoRestartOnCutOff := false
-global ClaudeCutOffMs := 60000
+; Claude's own stops (2026-11): "heard no words" 1 minute in (accounts without a live
+; transcript, even mid-speech) and "time limit" at 10 minutes.
+global ClaudeNoWordsMs := 60000
+global ClaudeTimeLimitMs := 600000
+global ClaudeLimitWarnMs := 10000   ; the blue countdown before one of Claude's own stops
 global CutOffVoiceMs := 5000   ; voice this recently means the user was still talking
 global ShowCountdownBar := true
 global ShowCountdownText := true
@@ -123,7 +129,7 @@ LoadSettings() {
     global AutoRestartOnCutOff
     AutoRestartOnCutOff := IniRead(IniPath, "Settings", "RestartAfterClaudeCutOff", 0) = 1
     TimeoutSeconds := Integer(IniRead(IniPath, "Settings", "TimeoutSeconds", 600))
-    SilenceSeconds := Integer(IniRead(IniPath, "Settings", "SilenceSeconds", 30))
+    SilenceSeconds := Min(Integer(IniRead(IniPath, "Settings", "SilenceSeconds", 30)), MaxSilenceSeconds)
     VoiceThreshold := Integer(IniRead(IniPath, "Settings", "VoiceThresholdPercent", 2))
     ShowCountdownBar := IniRead(IniPath, "Settings", "ShowCountdownBar", 1) = 1
     ShowCountdownText := IniRead(IniPath, "Settings", "ShowCountdownText", 1) = 1
@@ -388,14 +394,16 @@ RefreshScanButtons(hwnd) {
 ; Without Claude's mic meter, the composer text alone decides, and only once it has changed:
 ; since 2026-10 some accounts get no live transcript, only the full text after the stop.
 ; The button and meter checks run once a second; text reads (<1 ms) every tick.
-; carryMaxEndsAt keeps the maximum length of a recording that Claude cut off and we restarted.
-StartMonitor(hwnd, carryMaxEndsAt := 0) {
+; carry: {maxEndsAt} of a recording that Claude stopped and we restarted, so the maximum length
+; runs on across the restart. The silence clock starts fresh: the blue countdown asks the user
+; to pause for the restart, and that pause mustn't count as silence (owner test 2026-11-30).
+StartMonitor(hwnd, carry := 0) {
     global Watch, MonitorActive
     StopMonitor()
     Watch := {hwnd: hwnd, composer: 0, text: "", changedAt: A_TickCount, startedAt: A_TickCount
         , seen: false, lastCheck: 0, el: 0, button: 0, box: 0, composerTriedAt: 0, textPos: ""
         , warning: "", finalWarned: false, textBg: "", maxEndsAt: 0, textChanged: false, meter: 0
-        , loud: [], voiceAt: 0, recordingAt: 0, carryMaxEndsAt: carryMaxEndsAt}
+        , loud: [], voiceAt: 0, recordingAt: 0, carry: carry, noticeAtStart: ""}
     MonitorActive := true
     SetTimer(MonitorTick, 250)
     SetTimer(VoiceTick, VoicePollMs)
@@ -423,22 +431,32 @@ VoiceTick() {
         Watch.voiceAt := A_TickCount
 }
 
-; Claude (2026-10) stops a recording 60 s in with "heard no words for 1 minute" when the account
-; gets no live transcript, even mid-speech. The notice isn't reliably in the accessibility tree,
-; so recognize the stop by its timing: Claude stopped it (our stops end the monitor first),
-; ~60 s after it began (measured from when we saw it, 0–1.5 s late), while the mic still had voice.
-IsClaudeCutOff(now) {
+; Why Claude stopped a recording on its own ("limit", "nowords"), or "" if it looks like the user
+; did (our own stops end the monitor first, so they never get here). Claude's notice decides when
+; it's readable and wasn't already showing at the start; it isn't in every window's accessibility
+; tree, so the stop's timing (measured from when we saw the recording, 0–1.5 s late) is the
+; fallback. "No words" counts only while the user was still talking, so real silence still ends.
+ClaudeStopKind(now) {
+    if !AutoRestartOnCutOff || !WinExist("ahk_id " Watch.hwnd)
+        return ""
+    talking := Watch.voiceAt && now - Watch.voiceAt <= CutOffVoiceMs
+    notice := ""
+    try notice := FindClaudeStopNotice(Watch.hwnd)
+    if notice != "" && notice != Watch.noticeAtStart
+        return notice = "limit" || talking ? notice : ""
     elapsed := now - Watch.recordingAt
-    return AutoRestartOnCutOff && WinExist("ahk_id " Watch.hwnd) && Watch.voiceAt
-        && now - Watch.voiceAt <= CutOffVoiceMs
-        && elapsed >= ClaudeCutOffMs - 3000 && elapsed <= ClaudeCutOffMs + 4000
+    if elapsed >= ClaudeTimeLimitMs - 3000 && elapsed <= ClaudeTimeLimitMs + 4000
+        return "limit"
+    if talking && elapsed >= ClaudeNoWordsMs - 3000 && elapsed <= ClaudeNoWordsMs + 4000
+        return "nowords"
+    return ""
 }
 
-RestartAfterCutOff() {
+RestartAfterClaudeStop(kind) {
     global LastStopTick, StartClickTick, PendingStartUntil
-    hwnd := Watch.hwnd, carry := Watch.maxEndsAt
+    hwnd := Watch.hwnd, carry := {maxEndsAt: Watch.maxEndsAt}
     StopMonitor()
-    if carry && A_TickCount >= carry
+    if carry.maxEndsAt && A_TickCount >= carry.maxEndsAt
         return
     LastStopTick := A_TickCount   ; Claude's restart cooldown starts from its stop
     if WithDictateButton(hwnd, StartIfIdle) = ""
@@ -446,7 +464,19 @@ RestartAfterCutOff() {
     StartClickTick := A_TickCount
     PendingStartUntil := LastStopTick + ClaudeCooldownMs + 300
     StartMonitor(hwnd, carry)
-    ShowTip("Claude stopped dictation after 1 minute; restarted it")
+    PlayOverlaySound(TickSound)
+    ShowTip(kind = "limit" ? "Claude's 10-minute limit: restarted dictation"
+        : "Claude stopped after 1 minute: restarted dictation")
+}
+
+; Ms until Claude's 10-minute time limit, or "" if unknown. The 1-minute "heard no words" stop
+; gets no countdown: whether it comes can't be predicted (owner test 2026-11-30), so it is only
+; restarted after the fact.
+ClaudeLimitLeft(now) {
+    if !Watch.recordingAt
+        return ""
+    elapsed := now - Watch.recordingAt
+    return elapsed < ClaudeTimeLimitMs ? ClaudeTimeLimitMs - elapsed : ""
 }
 
 ; fade: let a visible countdown fade out instead of vanishing (a stop Claude or the user made).
@@ -503,8 +533,8 @@ MonitorTick() {
         Watch.lastCheck := now
         button := WinExist("ahk_id " Watch.hwnd) ? MonitorButtonRect() : 0
         if !button {
-            if Watch.seen && IsClaudeCutOff(now) {
-                RestartAfterCutOff()
+            if Watch.seen && (kind := ClaudeStopKind(now)) != "" {
+                RestartAfterClaudeStop(kind)
                 return
             }
             ; Allow time for a start queued behind Claude's cooldown before giving up.
@@ -518,8 +548,10 @@ MonitorTick() {
             Watch.recordingAt := now
             Watch.text := ReadWatchComposer()
             Watch.changedAt := now
-            Watch.maxEndsAt := Watch.carryMaxEndsAt
-                || (TimeoutSeconds > 0 ? now + TimeoutSeconds * 1000 : 0)
+            Watch.maxEndsAt := Watch.carry ? Watch.carry.maxEndsAt
+                : TimeoutSeconds > 0 ? now + TimeoutSeconds * 1000 : 0
+            if AutoRestartOnCutOff
+                try Watch.noticeAtStart := FindClaudeStopNotice(Watch.hwnd)
         }
         if !Watch.meter && VoiceThreshold > 0 {
             try Watch.meter := FindClaudeCaptureMeter()
@@ -553,7 +585,7 @@ MonitorTick() {
         return
     }
 
-    ; Pick the countdown that ends first, if either is in its warning window.
+    ; Pick the countdown that ends first, of those in their warning window.
     warnAfter := Min(SilenceWarnAfterMs, silenceMs // 2)
     kind := "", left := 0, span := 1
     if silenceOn && now - Watch.changedAt >= warnAfter
@@ -563,6 +595,9 @@ MonitorTick() {
         if maxLeft <= MaxLengthWarnMs && (kind = "" || maxLeft < left)
             kind := "max", left := maxLeft, span := MaxLengthWarnMs
     }
+    claudeLeft := ClaudeLimitLeft(now)
+    if claudeLeft != "" && claudeLeft <= ClaudeLimitWarnMs && (kind = "" || claudeLeft < left)
+        kind := "claude", left := claudeLeft, span := ClaudeLimitWarnMs
     UpdateOverlay(kind, Max(left, 0), span)
 }
 
@@ -730,7 +765,7 @@ UpdateOverlay(kind, left, span) {
         return
     }
     FadeOverlayTo(1)
-    color := kind = "silence" ? "EF9F27" : "E24B4A"
+    color := kind = "silence" ? "EF9F27" : kind = "claude" ? "4C9BE8" : "E24B4A"
     b := Watch.button
     if ShowCountdownBar && (Watch.box || Watch.composer) {
         try {
@@ -771,8 +806,10 @@ UpdateOverlay(kind, left, span) {
             Overlay.text.BackColor := Watch.textBg
         }
         secs := Ceil(left / 1000)
-        label := kind = "silence"
-            ? "Silent · stops in " secs "s"
+        label := kind = "silence" ? "Silent · stops in " secs "s"
+            : kind = "claude" ? (AutoRestartOnCutOff
+                ? "Claude's limit in " secs "s · pause, it restarts itself"
+                : "Claude's limit · stops in " secs "s")
             : Format("Max length · {}:{:02} left", secs // 60, Mod(secs, 60))
         if color != Overlay.textColor
             Overlay.label.SetFont("c" (Overlay.textColor := color))
@@ -891,18 +928,21 @@ ShowSettings(*) {
     syncOwnKey := (*) => (keyEdit.Enabled := recordButton.Enabled := ownKeyCheck.Value)
     ownKeyCheck.OnEvent("Click", syncOwnKey)
     syncOwnKey()
-    g.AddText("xm y+14", "Stop after this many seconds of silence (0 = never):")
+    g.AddText("xm y+14", "Stop after this many seconds of silence (at most " MaxSilenceSeconds "; 0 = off):")
     silenceEdit := g.AddEdit("w80 Number", SilenceSeconds)
     g.AddText("xm y+14", "Mic level that counts as speech, in % (0 = judge by the text only):")
     voiceEdit := g.AddEdit("w80 Number", VoiceThreshold)
     g.AddText("xm y+4 w440 cGray", "Read from Claude's own recording. Raise it if background noise keeps "
         . "dictation running; lower it if quiet speech gets stopped.")
-    restartCheck := g.AddCheckbox("xm y+14", "Restart dictation when Claude cuts it off after 1 minute")
+    restartCheck := g.AddCheckbox("xm y+14", "Restart dictation when Claude stops it on its own")
     restartCheck.Value := AutoRestartOnCutOff
-    g.AddText("xm y+4 w440 cGray", "For accounts where Claude shows only 'Listening...' while you speak "
-        . "and stops after 1 minute anyway. Your text so far stays in the message box.")
+    g.AddText("xm y+4 w440 cGray", "Claude stops every dictation at 10 minutes, and after 1 minute on "
+        . "accounts that show only 'Listening...'. A blue countdown warns 10 s ahead; pause briefly "
+        . "and it starts again. Your text so far stays in the message box.")
     g.AddText("xm y+14", "Maximum dictation length in seconds (0 = unlimited):")
     timeoutEdit := g.AddEdit("w80 Number", TimeoutSeconds)
+    g.AddText("xm y+4 w440 cGray", "Total time, counted across the restarts above. Without them, "
+        . "Claude's own 10-minute limit ends dictation first.")
     g.AddText("xm y+14", "Before an automatic stop:")
     barCheck := g.AddCheckbox("xm y+6", "Show countdown bar along the top of the message box")
     barCheck.Value := ShowCountdownBar
@@ -933,7 +973,7 @@ ShowSettings(*) {
             return
         }
         TimeoutSeconds := Integer(timeoutEdit.Value || 0)
-        SilenceSeconds := Integer(silenceEdit.Value || 0)
+        SilenceSeconds := Min(Integer(silenceEdit.Value || 0), MaxSilenceSeconds)
         VoiceThreshold := Min(Integer(voiceEdit.Value || 0), 100)
         AutoRestartOnCutOff := restartCheck.Value = 1
         ShowCountdownBar := barCheck.Value = 1

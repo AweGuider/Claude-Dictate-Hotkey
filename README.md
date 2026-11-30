@@ -91,26 +91,33 @@ this repository if you prefer to run the `.ahk` directly. False positives can be
     hotkey...** and press the combo. It only fires while Claude is focused. Pick a key different
     from Claude's dictation shortcut: if they match, this one takes over inside Claude. If you use
     an input method that switches on Ctrl+Space (e.g. Chinese or Japanese), avoid that combo.
-  - **Silence stop**: seconds without speech before dictation stops; `0` disables it. Applies to
-    any dictation, however it was started.
+  - **Silence stop**: seconds without speech before dictation stops, at most 55; `0` disables it.
+    Claude itself stops after 1 minute without words, so a longer setting would never fire.
+    Applies to any dictation, however it was started.
   - **Mic level that counts as speech** (default `2` %): silence means Claude's own recording
     stays below this level and no new text appears in the message box. A sound has to stay above
     it for most of half a second to count, so claps, snaps and clicks don't keep dictation
     running; steady noise (music, a fan, other voices) does. Raise it if background noise keeps
     dictation running. `0` judges by the message box text only, which needs Claude
     to show the transcript live while you speak (not every account does since 2026-10).
-  - **Restart dictation when Claude cuts it off after 1 minute** (off by default): on accounts
-    where Claude shows only "Listening…" while you speak, Claude also stops after 1 minute with
-    "heard no words", even mid-sentence (a Claude bug, [anthropics/claude-code#102548](https://github.com/anthropics/claude-code/issues/102548)).
-    With this on, the tool starts dictation again when Claude stops it about 1 minute in while
-    you're still speaking. Your text so far stays in the message box; the maximum length still
-    counts from the first start.
-  - **Maximum dictation length** in seconds; `0` means unlimited.
+  - **Restart dictation when Claude stops it on its own** (off by default): Claude stops every
+    dictation at 10 minutes ("Dictation stopped at its time limit"), and on accounts where it shows
+    only "Listening…" while you speak, also after 1 minute with "heard no words", even
+    mid-sentence (a Claude bug, [anthropics/claude-code#102548](https://github.com/anthropics/claude-code/issues/102548)).
+    With this on, the tool starts dictation again after either stop, with a soft tick. Claude
+    needs about 2 seconds before it records again, so pause briefly. A stop you make yourself
+    (Esc, the mic button, a hotkey, sending) is never restarted. Your text so far stays in the
+    message box; the maximum length keeps counting across restarts, and the silence stop starts
+    fresh after each one, so the pause for the restart doesn't count as silence.
+  - **Maximum dictation length** in seconds; `0` means unlimited. It's the total time, counted
+    across the restarts above, so 20 minutes means 20 minutes even though Claude stops at 10.
+    Without the restart option, Claude's own 10-minute limit ends dictation first.
   - **Before an automatic stop**: a shrinking bar along the top of the message box, countdown text
     under the message box, a soft tick when the countdown starts and a double click 10 s before the stop.
     The silence countdown appears after 10 s of silence (halfway for limits of 20 s or less) and
-    fades out when you speak again; the maximum-length one appears in the last minute. If both
-    apply, the one that ends first is shown. It stays visible while Claude is visible on screen,
+    fades out when you speak again; the maximum-length one appears in the last minute; a blue one
+    appears 10 s before Claude's own 10-minute limit. If several apply, the one that ends first is
+    shown. It stays visible while Claude is visible on screen,
     even if you're working in another window, and fades out when something covers it. Each part
     can be turned off.
   - **Start with Windows**: adds or removes a shortcut in your Startup folder.

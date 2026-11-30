@@ -298,3 +298,72 @@ CreateNameCondition(name) {
     finally DllCall("oleaut32\SysFreeString", "ptr", bstr)
     return cond
 }
+
+; Which of Claude's own dictation-stop notices the window shows: "limit" ("Dictation stopped at
+; its time limit…", 10 minutes), "nowords" ("…heard no words for 1 minute…"), or "" for none.
+; Skips text inside the chat transcript, where the same words can appear. ~60–80 ms.
+FindClaudeStopNotice(hwnd) {
+    static condition := 0
+    if !condition {
+        variant := Buffer(24, 0)
+        bstr := DllCall("oleaut32\SysAllocString", "wstr", "Dictation stopped", "ptr")
+        NumPut("ushort", 8, variant, 0), NumPut("ptr", bstr, variant, 8)
+        try ComCall(24, UIA, "int", UIA_NamePropertyId, "ptr", variant, "int", 3, "ptr*", &condition)   ; CreatePropertyConditionEx: ignore case, substring
+        finally DllCall("oleaut32\SysFreeString", "ptr", bstr)
+    }
+    root := 0, found := 0, count := 0, kind := ""
+    ComCall(6, UIA, "ptr", hwnd, "ptr*", &root)   ; ElementFromHandle
+    if !root
+        return ""
+    try ComCall(6, root, "int", TreeScope_Descendants, "ptr", condition, "ptr*", &found)   ; FindAll
+    finally ObjRelease(root)
+    try {
+        ComCall(3, found, "int*", &count)
+        Loop count {
+            el := 0
+            ComCall(4, found, "int", A_Index - 1, "ptr*", &el)
+            try {
+                name := GetName(el)
+                if !IsInTranscript(el)
+                    kind := InStr(name, "time limit") ? "limit" : InStr(name, "heard no words") ? "nowords" : kind
+            }
+            ObjRelease(el)
+            if kind = "limit"
+                break
+        }
+    } finally {
+        ObjRelease(found)
+    }
+    return kind
+}
+
+IsInTranscript(element) {
+    walker := 0
+    ComCall(16, UIA, "ptr*", &walker)   ; get_RawViewWalker
+    try {
+        el := element
+        ObjAddRef(el)
+        Loop 40 {
+            parent := 0
+            ComCall(3, walker, "ptr", el, "ptr*", &parent)   ; GetParentElement
+            ObjRelease(el)
+            if !(el := parent)
+                return false
+            if GetName(el) = "Chat messages" {
+                ObjRelease(el)
+                return true
+            }
+        }
+        ObjRelease(el)
+        return false
+    } finally {
+        ObjRelease(walker)
+    }
+}
+
+GetName(element) {
+    name := 0
+    ComCall(23, element, "ptr*", &name)   ; get_CurrentName
+    try return name ? StrGet(name, "UTF-16") : ""
+    finally DllCall("oleaut32\SysFreeString", "ptr", name)
+}
