@@ -40,6 +40,10 @@ tool adds what it lacks. Unofficial; not affiliated with Anthropic.
   Peaks alone let claps/snaps count as voice (they hit 0.99 for ~100–220 ms), so `VoiceTick`
   (50 ms) needs 6 of the last 10 checks loud; speech bursts last 450 ms and more. One meter
   read costs ~0.18 ms (cross-process), ~0.4% of a core at 50 ms; don't poll faster.
+- Same accounts: Claude stops dictation exactly 60 s in ("heard no words for 1 minute", "Dictate
+  again" button), even mid-speech (anthropics/claude-code#102548). That notice was not found in
+  the UIA tree of a second Claude window, so the opt-in restart (`IsClaudeCutOff`) detects the
+  stop by timing (57–64 s after the recording was seen) plus voice in the last 5 s.
   Without a meter, silence stop needs at least one composer change since the start.
 - Layout changes break geometry silently. Since Claude 2.37337 the mic sits at the right end of the
   text row and "Auto" is in a row below the box; before, the mic was in a row below the text.

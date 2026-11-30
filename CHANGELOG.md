@@ -7,6 +7,12 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+### Added
+
+- Optional setting **Restart dictation when Claude cuts it off after 1 minute** (off by
+  default), for accounts where Claude stops dictation after 1 minute with "heard no words" while
+  you're still talking. Recognized by its timing (about 60 s in) plus speech on the mic level.
+
 ## 0.5.0 (2026-10-20)
 
 ### Fixed

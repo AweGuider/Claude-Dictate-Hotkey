@@ -99,6 +99,12 @@ this repository if you prefer to run the `.ahk` directly. False positives can be
     running; steady noise (music, a fan, other voices) does. Raise it if background noise keeps
     dictation running. `0` judges by the message box text only, which needs Claude
     to show the transcript live while you speak (not every account does since 2026-10).
+  - **Restart dictation when Claude cuts it off after 1 minute** (off by default): on accounts
+    where Claude shows only "Listening…" while you speak, Claude also stops after 1 minute with
+    "heard no words", even mid-sentence (a Claude bug, [anthropics/claude-code#102548](https://github.com/anthropics/claude-code/issues/102548)).
+    With this on, the tool starts dictation again when Claude stops it about 1 minute in while
+    you're still speaking. Your text so far stays in the message box; the maximum length still
+    counts from the first start.
   - **Maximum dictation length** in seconds; `0` means unlimited.
   - **Before an automatic stop**: a shrinking bar along the top of the message box, countdown text
     next to the mic, a soft tick when the countdown starts and a double click 10 s before the stop.
