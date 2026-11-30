@@ -26,13 +26,16 @@
 A dictation hotkey for the Claude desktop app on Windows. Press **Ctrl+Space** in Claude: **tap**
 to start and tap again to stop, or **hold** to record and release to stop.
 
-Claude has its own dictation shortcut too, but it does tap *or* hold, not both, and never stops on
-its own. This tool adds, for any dictation in Claude, however you started it:
+Claude has its own dictation shortcut too, but it does tap *or* hold, not both, and it stops
+dictation by itself, without warning, after 1 minute without words and at 10 minutes. This tool
+adds, for any dictation in Claude, however you started it:
 
 - **Silence stop:** dictation stops by itself after 30 seconds without speech.
 - **Maximum length:** dictation stops after 10 minutes at most.
-- **Countdown before either stop:** a shrinking bar on the message box, a short text under it,
-  and soft warning sounds, so a stop never catches you off guard.
+- **Dictation past 10 minutes** (optional): when Claude stops dictation at its 10-minute limit,
+  the tool starts it again, so a 20-minute dictation stays one dictation.
+- **Countdown before any stop:** a shrinking bar on the message box, a short text under it, and
+  soft warning sounds, so a stop never catches you off guard, including Claude's own limit.
 
 The hotkey, both limits and the countdown can be changed or turned off in [Settings](#usage).
 If you'd rather use Claude's own shortcut, untick **Use own hotkey** and keep the rest.
@@ -48,9 +51,10 @@ If you'd rather use Claude's own shortcut, untick **Use own hotkey** and keep th
 | :- | :- | :- |
 | Tap to start and stop | Yes, if **Hold to record** is off | Yes |
 | Hold to talk (push-to-talk) | Yes, if **Hold to record** is on | Yes, same key as tap |
-| Stops after silence | No | Yes, after 30 s (adjustable or off) |
-| Maximum length | No | Yes, 10 min (adjustable or off) |
-| Warning before a stop | No | Countdown bar, text and sounds |
+| Stops after silence | After 1 min without words (fixed) | Yes, after 30 s (up to 55 s, or off) |
+| Maximum length | 10 min (fixed) | Yes, 10 min (adjustable or off) |
+| Dictate longer than 10 min | No | Yes, restarts after Claude's limit (optional) |
+| Warning before a stop | No, a notice afterwards | Countdown bar, text and sounds |
 | Transcription | Claude's | Claude's (same Dictate button) |
 
 > Unofficial community tool. Not affiliated with or endorsed by Anthropic.
@@ -181,6 +185,11 @@ built-in `/voice` command instead; see [Where it works](#where-it-works).
 **Why does my antivirus or SmartScreen warn about it?**
 Compiled AutoHotkey programs are common false positives and the releases aren't code-signed yet.
 See [Antivirus / SmartScreen warnings](#antivirus--smartscreen-warnings) or run the `.ahk` from source.
+
+**Why does Claude stop dictation after 10 minutes, or after 1 minute?**
+Claude ends every dictation at 10 minutes ("Dictation stopped at its time limit") and after
+1 minute without words. Turn on **Restart dictation when Claude stops it on its own** in Settings:
+a blue countdown warns 10 s before the 10-minute limit, and the tool starts dictation again.
 
 **Is this made by Anthropic?**
 No. It's an unofficial community tool, not affiliated with or endorsed by Anthropic.

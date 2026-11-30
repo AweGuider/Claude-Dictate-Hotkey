@@ -7,6 +7,8 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+## 1.1.0 (2026-11-30)
+
 ### Changed
 
 - **Restart dictation when Claude stops it on its own** (renamed from "…cuts it off after 1
@@ -14,12 +16,14 @@ illustrative mockups and charts of measured data, not screenshots.
   Claude's own notice is read when the window shows it; the stop's timing is the fallback. A soft
   tick plays on each restart; the maximum length counts across restarts, and the silence stop
   starts fresh after each one.
+  ![Claude's 10-minute limit and the restart](docs/history/v1.1-restart-timeline.png)
 
 ### Added
 
 - A blue countdown 10 s before Claude's 10-minute limit, saying whether the tool will restart
   dictation, so you can finish a sentence and pause. Claude's 1-minute "heard no words" stop
   can't be predicted, so it gets no countdown; it is still restarted if you were talking.
+  ![Blue countdown before Claude's 10-minute limit](docs/history/v1.1-claude-limit.png)
 - The silence stop is capped at 55 s: Claude stops by itself after 1 minute without words, so a
   longer setting never fired. A saved value above 55 is read as 55.
 
