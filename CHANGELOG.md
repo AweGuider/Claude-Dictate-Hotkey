@@ -13,6 +13,12 @@ illustrative mockups and charts of measured data, not screenshots.
   default), for accounts where Claude stops dictation after 1 minute with "heard no words" while
   you're still talking. Recognized by its timing (about 60 s in) plus speech on the mic level.
 
+### Fixed
+
+- The countdown bar shows again on Claude 6.28899 and later, which moved the mic beside the
+  message box's text field. The countdown text now sits in the empty left part of the row under
+  the box instead of over the model and Auto buttons, in a larger size that matches them.
+
 ## 0.5.0 (2026-10-20)
 
 ### Fixed

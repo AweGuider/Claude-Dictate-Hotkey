@@ -562,10 +562,11 @@ MonitorTick() {
     UpdateOverlay(kind, Max(left, 0), span)
 }
 
-; Countdown text anchor {x, y = vertical centre}, found when a countdown first appears: just
-; right of the mode button ("Auto"), the leftmost button in the row under the message box.
-; Searches the box's ancestors first (small subtrees, a few ms), the whole window only if
-; that finds nothing. Falls back to under the box's left edge.
+; Countdown text anchor {x, y = vertical centre}, found when a countdown first appears, in the
+; empty part of the row under the message box: just right of its leftmost button ("Auto") when
+; the row starts on the left, at the box's left edge when the row is right-aligned (6.28899:
+; model, Auto, usage at the right end). Searches the box's ancestors first (small subtrees, a few
+; ms), the whole window only if that finds nothing. Falls back to under the box's left edge.
 FindCountdownTextPos(hwnd, dictate) {
     box := ""
     if Watch.box
@@ -591,16 +592,21 @@ FindCountdownTextPos(hwnd, dictate) {
                 ObjRelease(el)
             ObjRelease(walker)
             if best
-                return {x: best.right + 12, y: (best.top + best.bottom) // 2}
+                return CountdownTextBeside(best, box)
         }
         root := 0
         ComCall(6, UIA, "ptr", hwnd, "ptr*", &root)
         try best := ModeButtonUnderBox(root, box)
         finally ObjRelease(root)
         if best
-            return {x: best.right + 12, y: (best.top + best.bottom) // 2}
+            return CountdownTextBeside(best, box)
     }
     return {x: box.left + 12, y: box.bottom + 18}
+}
+
+CountdownTextBeside(button, box) {
+    y := (button.top + button.bottom) // 2
+    return button.left > (box.left + box.right) // 2 ? {x: box.left + 12, y: y} : {x: button.right + 12, y: y}
 }
 
 ; Rect of the leftmost button in the row under the box, within scope's subtree, or 0.
@@ -636,8 +642,8 @@ CreateOverlay() {
     bar.BackColor := "EF9F27"
     text := Gui(opts)
     text.MarginX := 0, text.MarginY := 0
-    text.SetFont("s7 w600 q5", "Segoe UI")
-    text.SetFont("s7 w600 q5", "Segoe UI Variable Text")   ; Windows 11; keeps Segoe UI if missing
+    text.SetFont("s9 w600 q5", "Segoe UI")
+    text.SetFont("s9 w600 q5", "Segoe UI Variable Text")   ; Windows 11; keeps Segoe UI if missing
     label := text.AddText("x0 y0 w320", "Max length · 0:00 left")
     label.GetPos(, , , &labelH)
     ; level = current opacity 0..1, animated toward target by AnimateOverlay.

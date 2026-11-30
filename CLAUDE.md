@@ -45,11 +45,13 @@ tool adds what it lacks. Unofficial; not affiliated with Anthropic.
   the UIA tree of a second Claude window, so the opt-in restart (`IsClaudeCutOff`) detects the
   stop by timing (57–64 s after the recording was seen) plus voice in the last 5 s.
   Without a meter, silence stop needs at least one composer change since the start.
-- Layout changes break geometry silently. Since Claude 2.37337 the mic sits at the right end of the
-  text row and "Auto" is in a row below the box; before, the mic was in a row below the text.
-  `FindComposer` (Edit spanning the mic, vertically closest), `FindComposerBox` (raw-view ancestor
-  enclosing both with padding) and `FindCountdownTextPos` (leftmost button under the box) are
-  layout-agnostic. No composer → silence stop is skipped, never assumed.
+- Layout changes break geometry silently. Until 2026-09 the mic was in a row below the text;
+  since 2.37337 at the right end of the text row; since 6.28899 (2026-11) beside it, right of
+  where the Edit ends (Edit 306–893, mic 936–965), with the row under the box right-aligned
+  (model, Auto, usage). `ComposerGap` accepts an Edit spanning the mic or ending within 150 px
+  left of it on the same row; `FindComposerBox` (raw-view ancestor enclosing both with padding)
+  and `FindCountdownTextPos` (beside the row's leftmost button, or the box's left edge when the
+  row starts right of centre) follow. No composer → no bar; silence stop still uses the meter.
 - Button lookups can take 200–700 ms (first one after a pause is slowest), so never time user
   input across a lookup: tap vs hold uses `GetKeyState` after the click.
 - Timer threads (`MonitorTick`) can be interrupted by the hotkey thread mid-run; anything that

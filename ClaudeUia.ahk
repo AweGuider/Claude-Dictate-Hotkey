@@ -101,8 +101,9 @@ IsDictating(element) {
 }
 
 ; The composer text box belonging to the given Dictate button (caller must ObjRelease) or 0:
-; the Edit spanning the button horizontally, vertically closest. Claude has placed the button
-; both in a row below the text (until 2026-09) and at the right end of the text row (2026-10).
+; the Edit closest to the button (IsComposerOf). Claude has placed the button in a row below the
+; text (until 2026-09), inside the text row's right end (2026-10), and beside the text row,
+; right of where the Edit ends (6.28899, 2026-11).
 FindComposer(hwnd, button) {
     static isEdit := CreateIntCondition(UIA_ControlTypePropertyId, 50004)
     b := GetRect(button)
@@ -116,9 +117,8 @@ FindComposer(hwnd, button) {
             el := 0
             ComCall(4, found, "int", A_Index - 1, "ptr*", &el)
             try {
-                r := GetRect(el)
-                gap := Max(0, b.top - r.bottom, r.top - b.bottom)
-                if r.left <= b.left + 5 && r.right >= b.right - 5 && gap < 300 && (!best || gap < bestGap) {
+                gap := ComposerGap(GetRect(el), b)
+                if gap >= 0 && (!best || gap < bestGap) {
                     if best
                         ObjRelease(best)
                     best := el, bestGap := gap
@@ -131,6 +131,18 @@ FindComposer(hwnd, button) {
         ObjRelease(found)
     }
     return best
+}
+
+; Distance from an Edit at rect r to the Dictate button at rect b, or -1 if it can't be that
+; button's composer: it spans the button (vertical gap under 300 px), or ends left of the button
+; on the same row (horizontal gap under 150 px).
+ComposerGap(r, b) {
+    vertical := Max(0, b.top - r.bottom, r.top - b.bottom)
+    if r.left <= b.left + 5 && r.right >= b.right - 5
+        return vertical < 300 ? vertical : -1
+    beside := b.left - r.right
+    sameRow := r.top < b.bottom && r.bottom > b.top
+    return sameRow && beside >= -5 && beside < 150 && r.left < b.left ? Max(0, beside) : -1
 }
 
 ; Same result as FindComposer, but searches outward from the button: each raw-view ancestor's
@@ -159,9 +171,8 @@ FindComposerNear(button) {
                     edit := 0
                     ComCall(4, found, "int", A_Index - 1, "ptr*", &edit)
                     try {
-                        r := GetRect(edit)
-                        gap := Max(0, b.top - r.bottom, r.top - b.bottom)
-                        if r.left <= b.left + 5 && r.right >= b.right - 5 && gap < 300 && (!best || gap < bestGap) {
+                        gap := ComposerGap(GetRect(edit), b)
+                        if gap >= 0 && (!best || gap < bestGap) {
                             if best
                                 ObjRelease(best)
                             best := edit, bestGap := gap
