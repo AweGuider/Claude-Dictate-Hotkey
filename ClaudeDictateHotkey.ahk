@@ -906,7 +906,7 @@ ShowSettings(*) {
     g.AddText("xm y+14", "Before an automatic stop:")
     barCheck := g.AddCheckbox("xm y+6", "Show countdown bar along the top of the message box")
     barCheck.Value := ShowCountdownBar
-    textCheck := g.AddCheckbox("xm", "Show countdown text next to the mic")
+    textCheck := g.AddCheckbox("xm", "Show countdown text under the message box")
     textCheck.Value := ShowCountdownText
     soundCheck := g.AddCheckbox("xm", "Play warning sounds (countdown start, 10 s before the stop)")
     soundCheck.Value := PlayWarningSound

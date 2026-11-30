@@ -31,7 +31,7 @@ its own. This tool adds, for any dictation in Claude, however you started it:
 
 - **Silence stop:** dictation stops by itself after 30 seconds without speech.
 - **Maximum length:** dictation stops after 10 minutes at most.
-- **Countdown before either stop:** a shrinking bar on the message box, a short text next to it,
+- **Countdown before either stop:** a shrinking bar on the message box, a short text under it,
   and soft warning sounds, so a stop never catches you off guard.
 
 The hotkey, both limits and the countdown can be changed or turned off in [Settings](#usage).
@@ -107,7 +107,7 @@ this repository if you prefer to run the `.ahk` directly. False positives can be
     counts from the first start.
   - **Maximum dictation length** in seconds; `0` means unlimited.
   - **Before an automatic stop**: a shrinking bar along the top of the message box, countdown text
-    next to the mic, a soft tick when the countdown starts and a double click 10 s before the stop.
+    under the message box, a soft tick when the countdown starts and a double click 10 s before the stop.
     The silence countdown appears after 10 s of silence (halfway for limits of 20 s or less) and
     fades out when you speak again; the maximum-length one appears in the last minute. If both
     apply, the one that ends first is shown. It stays visible while Claude is visible on screen,
