@@ -7,6 +7,8 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+## 1.0.0 (2026-11-30)
+
 ### Added
 
 - Optional setting **Restart dictation when Claude cuts it off after 1 minute** (off by
