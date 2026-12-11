@@ -7,6 +7,8 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+## 1.2.0 (2026-12-11)
+
 ### Added
 
 - The tray icon's tooltip shows the version, and the bottom of Settings shows it with the file
