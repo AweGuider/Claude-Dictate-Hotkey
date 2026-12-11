@@ -23,16 +23,14 @@ TreeScope_Descendants := 4
 ; holding keyboard focus, else the one nearest the mouse.
 FindDictateButton(hwnd) {
     buttons := FindAllDictateButtons(hwnd)
-    best := PickDictateButton(buttons, hwnd)
-    if best
-        ObjAddRef(best)
-    for el in buttons
-        ObjRelease(el)
-    return best
+    if !best := PickDictateButton(buttons, hwnd)
+        return 0
+    ObjAddRef(best.Ptr)
+    return best.Ptr
 }
 
-; Chooses from already-found Dictate buttons (see FindDictateButton for the order) without
-; changing their reference counts; 0 if none is usable. Skips buttons that went stale:
+; Chooses from already-found Dictate buttons (see FindDictateButton for the order); returns
+; one of their wrappers, or 0 if none is usable. Skips buttons that went stale:
 ; Claude sometimes rebuilds the button on a state change.
 PickDictateButton(buttons, hwnd) {
     targetX := GetFocusCenterX(hwnd)
@@ -51,7 +49,9 @@ PickDictateButton(buttons, hwnd) {
     return best
 }
 
-; Every Dictate button in the window, one per composer (caller must ObjRelease each).
+; Every Dictate button in the window, one per composer, as ComValue wrappers that release
+; their element when the last reference goes. A hotkey can interrupt the scan timer mid-call,
+; so raw pointers released by one thread could still be in use by the other.
 FindAllDictateButtons(hwnd) {
     buttons := []
     found := FindDictateButtonArray(hwnd)
@@ -63,7 +63,7 @@ FindAllDictateButtons(hwnd) {
         Loop count {
             el := 0
             ComCall(4, found, "int", A_Index - 1, "ptr*", &el)   ; GetElement
-            buttons.Push(el)
+            buttons.Push(ComValue(13, el))   ; VT_UNKNOWN: takes over this reference
         }
     } finally {
         ObjRelease(found)

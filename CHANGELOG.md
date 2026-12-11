@@ -7,6 +7,11 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+### Fixed
+
+- A crash ("Invalid memory read/write") when pressing the hotkey right after a recording
+  stopped or right after switching back to Claude.
+
 ## 1.1.0 (2026-11-30)
 
 ### Changed

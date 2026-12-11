@@ -218,8 +218,8 @@ KeptDictateButton(hwnd) {
         return Watch.el
     }
     if Scan.hwnd = hwnd && Scan.buttons.Length && (el := PickDictateButton(Scan.buttons, hwnd)) {
-        ObjAddRef(el)
-        return el
+        ObjAddRef(el.Ptr)
+        return el.Ptr
     }
     return 0
 }
@@ -228,9 +228,10 @@ KeptDictateButton(hwnd) {
 ; references so the next lookups are cheap again.
 FreshDictateButton(hwnd) {
     RefreshScanButtons(hwnd)
-    if el := PickDictateButton(Scan.buttons, hwnd)
-        ObjAddRef(el)
-    return el
+    if !el := PickDictateButton(Scan.buttons, hwnd)
+        return 0
+    ObjAddRef(el.Ptr)
+    return el.Ptr
 }
 
 IsRecording(hwnd) => WithDictateButton(hwnd, IsDictating) = true
@@ -382,8 +383,6 @@ FocusedComposerIsNew() {
 }
 
 RefreshScanButtons(hwnd) {
-    for button in Scan.buttons
-        ObjRelease(button)
     Scan.hwnd := hwnd
     Scan.buttons := FindAllDictateButtons(hwnd)
     Scan.searchedAt := A_TickCount

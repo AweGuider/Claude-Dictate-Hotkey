@@ -61,7 +61,10 @@ tool adds what it lacks. Unofficial; not affiliated with Anthropic.
 - Button lookups can take 200–700 ms (first one after a pause is slowest), so never time user
   input across a lookup: tap vs hold uses `GetKeyState` after the click.
 - Timer threads (`MonitorTick`) can be interrupted by the hotkey thread mid-run; anything that
-  draws must re-check `MonitorActive`/`Stopping` right before drawing.
+  draws must re-check `MonitorActive`/`Stopping` right before drawing. The hotkey can also start
+  during a slow UIA call (`FindAll`), so never `ObjRelease` an element another thread may still
+  read: `Scan.buttons` holds `ComValue(13, …)` wrappers that release themselves (a freed raw
+  pointer crashed with "Invalid memory read/write", 2026-12-11).
 - The overlay shows when Claude is the topmost window at the bar and text spots
   (`IsClaudeOnTopAt`, z-order walk, <1 ms), not only when Claude is active.
 - Full window searches cost 300–900 ms in long conversations; never put one on a hot path.
