@@ -7,6 +7,8 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+## 1.1.1 (2026-12-11)
+
 ### Fixed
 
 - A crash ("Invalid memory read/write") when pressing the hotkey right after a recording
