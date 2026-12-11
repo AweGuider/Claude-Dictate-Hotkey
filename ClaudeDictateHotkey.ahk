@@ -81,6 +81,11 @@ if A_IsCompiled {
 }
 global Overlay := CreateOverlay()
 
+; The installed exe and the repo script can run side by side (#SingleInstance is per file).
+global AppVersion := A_IsCompiled
+    ? RegExReplace(FileGetVersion(A_ScriptFullPath), "\.0$")
+    : RegExMatch(FileRead(A_ScriptFullPath), "m)^;@Ahk2Exe-SetVersion\s+(\S+)", &m) ? m[1] : "?"
+
 if !A_IsCompiled && FileExist(A_ScriptDir "\assets\icon.ico")
     TraySetIcon(A_ScriptDir "\assets\icon.ico")
 A_TrayMenu.Delete()
@@ -159,7 +164,7 @@ RegisterHotkey(key) {
         HotIfWinActive()
     }
     CurrentHotkey := key
-    A_IconTip := "Claude Dictate Hotkey: " (key = "" ? "no hotkey, watching dictation" : HotkeyText(key))
+    A_IconTip := "Claude Dictate Hotkey (v" AppVersion ")"
 }
 
 ; Starts on press. A quick tap keeps recording until the next press (toggle); holding
@@ -954,6 +959,8 @@ ShowSettings(*) {
     g.AddText("xm y+14 cGray", "Syntax: ^ = Ctrl, + = Shift, ! = Alt, # = Win  (e.g. ^+Space)")
     g.AddButton("xm y+14 w90 Default", "Save").OnEvent("Click", Save)
     g.AddButton("x+10 w90", "Cancel").OnEvent("Click", (*) => g.Destroy())
+    g.SetFont("s8")
+    g.AddText("xm y+12 w440 cGray", "Version " AppVersion " · " A_ScriptFullPath)
     g.OnEvent("Escape", (*) => g.Destroy())
     g.Show()
 

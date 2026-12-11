@@ -7,6 +7,11 @@ illustrative mockups and charts of measured data, not screenshots.
 
 ## Unreleased
 
+### Added
+
+- The tray icon's tooltip shows the version, and the bottom of Settings shows it with the file
+  path, small and grey, so copies running side by side can be told apart.
+
 ## 1.1.1 (2026-12-11)
 
 ### Fixed
